@@ -1,15 +1,26 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import api, { formatApiErrorDetail } from "../lib/api";
+import React, { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import api, { formatApiErrorDetail, API } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
 import TagBadge from "../components/TagBadge";
-import { ImagePlus, ArrowRight, DollarSign } from "lucide-react";
+import { ArrowRight, DollarSign, Upload, X, Loader2 } from "lucide-react";
 
 const TAGS = ["HOT", "URGENT", "EMERGENCY", "EXCHANGE", "OFFER"];
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
-export default function PostDeal() {
+function resolveImageUrl(url) {
+  if (!url) return "";
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/api/")) return `${BACKEND_URL}${url}`;
+  return url;
+}
+
+export default function PostDeal({ mode = "create" }) {
   const navigate = useNavigate();
+  const { id: editId } = useParams();
   const { user } = useAuth();
+  const fileInputRef = useRef(null);
+  const isEdit = mode === "edit";
   const [meta, setMeta] = useState({ categories: [] });
   const [form, setForm] = useState({
     title: "",
@@ -23,23 +34,48 @@ export default function PostDeal() {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [bootstrapping, setBootstrapping] = useState(isEdit);
 
   useEffect(() => {
     api.get("/meta/categories").then(({ data }) => {
       setMeta(data);
-      setForm((f) => ({ ...f, category: data.categories[0] || "" }));
+      setForm((f) => ({ ...f, category: f.category || data.categories[0] || "" }));
     });
   }, []);
 
   useEffect(() => {
-    if (user && user !== false) {
+    if (!isEdit) return;
+    let active = true;
+    api
+      .get(`/deals/${editId}`)
+      .then(({ data }) => {
+        if (!active) return;
+        setForm({
+          title: data.title || "",
+          description: data.description || "",
+          price: data.price ?? "",
+          contact_phone: data.contact_phone || "",
+          contact_email: data.contact_email || "",
+          image_url: data.image_url || "",
+          category: data.category || "",
+          tags: data.tags || [],
+        });
+      })
+      .catch(() => setError("Could not load deal"))
+      .finally(() => active && setBootstrapping(false));
+    return () => { active = false; };
+  }, [editId, isEdit]);
+
+  useEffect(() => {
+    if (!isEdit && user && user !== false) {
       setForm((f) => ({
         ...f,
         contact_phone: f.contact_phone || user.phone || "",
         contact_email: f.contact_email || user.email || "",
       }));
     }
-  }, [user]);
+  }, [user, isEdit]);
 
   const toggleTag = (t) => {
     setForm((f) => ({
@@ -47,6 +83,32 @@ export default function PostDeal() {
       tags: f.tags.includes(t) ? f.tags.filter((x) => x !== t) : [...f.tags, t],
     }));
   };
+
+  const onFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      setError("Image too large (max 8MB)");
+      return;
+    }
+    setError("");
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const { data } = await api.post("/upload", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setForm((f) => ({ ...f, image_url: data.url }));
+    } catch (err) {
+      setError(formatApiErrorDetail(err.response?.data?.detail) || "Upload failed");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const removeImage = () => setForm((f) => ({ ...f, image_url: "" }));
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -56,14 +118,16 @@ export default function PostDeal() {
       const payload = {
         title: form.title.trim(),
         description: form.description.trim(),
-        price: form.price ? Number(form.price) : null,
+        price: form.price === "" || form.price === null ? null : Number(form.price),
         contact_phone: form.contact_phone.trim() || null,
         contact_email: form.contact_email.trim() || null,
         image_url: form.image_url.trim() || null,
         category: form.category,
         tags: form.tags,
       };
-      const { data } = await api.post("/deals", payload);
+      const { data } = isEdit
+        ? await api.put(`/deals/${editId}`, payload)
+        : await api.post("/deals", payload);
       navigate(`/deal/${data.id}`, { replace: true });
     } catch (err) {
       setError(formatApiErrorDetail(err.response?.data?.detail) || err.message);
@@ -72,14 +136,28 @@ export default function PostDeal() {
     }
   };
 
+  if (bootstrapping) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center overline text-neutral-500">
+        Loading…
+      </div>
+    );
+  }
+
+  const previewUrl = resolveImageUrl(form.image_url);
+
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-neutral-50">
       <div className="max-w-5xl mx-auto px-6 lg:px-10 py-12">
         <div className="mb-10">
-          <div className="overline text-neutral-500 mb-3">New listing</div>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight">Post your deal.</h1>
+          <div className="overline text-neutral-500 mb-3">{isEdit ? "Edit listing" : "New listing"}</div>
+          <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight">
+            {isEdit ? "Update your deal." : "Post your deal."}
+          </h1>
           <p className="text-sm text-neutral-500 mt-3 max-w-xl">
-            Share details about what you're selling, exchanging, or offering. Buyers will see your contact info.
+            {isEdit
+              ? "Make changes to your listing. Buyers will see the updated info immediately."
+              : "Share details about what you're selling, exchanging, or offering. Buyers will see your contact info."}
           </p>
         </div>
 
@@ -87,7 +165,6 @@ export default function PostDeal() {
           <div className="lg:col-span-2 space-y-6">
             <div className="bg-white border border-neutral-200 p-6 lg:p-8">
               <div className="overline text-neutral-500 mb-4">Basics</div>
-
               <div className="space-y-5">
                 <div>
                   <label className="text-sm font-medium block mb-1.5">Title*</label>
@@ -100,7 +177,6 @@ export default function PostDeal() {
                     data-testid="deal-title-input"
                   />
                 </div>
-
                 <div>
                   <label className="text-sm font-medium block mb-1.5">Description*</label>
                   <textarea
@@ -113,7 +189,6 @@ export default function PostDeal() {
                     data-testid="deal-description-input"
                   />
                 </div>
-
                 <div className="grid sm:grid-cols-2 gap-5">
                   <div>
                     <label className="text-sm font-medium block mb-1.5">Price (optional)</label>
@@ -151,30 +226,54 @@ export default function PostDeal() {
 
             <div className="bg-white border border-neutral-200 p-6 lg:p-8">
               <div className="overline text-neutral-500 mb-4">Image</div>
-              <div>
-                <label className="text-sm font-medium block mb-1.5">Image URL (optional)</label>
-                <div className="flex items-center border border-neutral-300 focus-within:border-black bg-white">
-                  <ImagePlus className="w-4 h-4 ml-3 text-neutral-400" />
-                  <input
-                    type="url"
-                    value={form.image_url}
-                    onChange={(e) => setForm({ ...form, image_url: e.target.value })}
-                    className="flex-1 px-3 py-3 outline-none text-sm"
-                    placeholder="https://example.com/photo.jpg"
-                    data-testid="deal-image-input"
+
+              {previewUrl ? (
+                <div className="relative aspect-[16/9] bg-neutral-100 border border-neutral-200 overflow-hidden">
+                  <img
+                    src={previewUrl}
+                    alt="Preview"
+                    className="w-full h-full object-cover"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
                   />
+                  <button
+                    type="button"
+                    onClick={removeImage}
+                    className="absolute top-3 right-3 bg-black text-white px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
+                    data-testid="remove-image-btn"
+                  >
+                    <X className="w-3.5 h-3.5" /> Remove
+                  </button>
                 </div>
-                {form.image_url && (
-                  <div className="mt-3 aspect-[16/9] bg-neutral-100 border border-neutral-200 overflow-hidden">
-                    <img
-                      src={form.image_url}
-                      alt="Preview"
-                      className="w-full h-full object-cover"
-                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                    />
-                  </div>
-                )}
-              </div>
+              ) : (
+                <label
+                  htmlFor="deal-image-upload"
+                  className={`flex flex-col items-center justify-center gap-3 aspect-[16/9] border-2 border-dashed border-neutral-300 bg-neutral-50 hover:border-black hover:bg-white cursor-pointer transition-colors ${uploading ? 'pointer-events-none opacity-60' : ''}`}
+                  data-testid="image-upload-zone"
+                >
+                  {uploading ? (
+                    <>
+                      <Loader2 className="w-6 h-6 text-neutral-500 animate-spin" />
+                      <span className="overline text-neutral-500">Uploading…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-6 h-6 text-neutral-500" />
+                      <span className="text-sm font-medium text-black">Click to upload an image</span>
+                      <span className="text-xs text-neutral-500">JPG, PNG, GIF, or WEBP · max 8MB</span>
+                    </>
+                  )}
+                </label>
+              )}
+
+              <input
+                ref={fileInputRef}
+                id="deal-image-upload"
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                onChange={onFileChange}
+                className="hidden"
+                data-testid="deal-image-input"
+              />
             </div>
 
             <div className="bg-white border border-neutral-200 p-6 lg:p-8">
@@ -245,12 +344,23 @@ export default function PostDeal() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || uploading}
                 className="btn-primary w-full mt-6 py-3 text-sm rounded-sm flex items-center justify-center gap-2 disabled:opacity-60"
                 data-testid="post-deal-submit-btn"
               >
-                {loading ? "Posting…" : "Post deal"} <ArrowRight className="w-4 h-4" />
+                {loading ? (isEdit ? "Saving…" : "Posting…") : (isEdit ? "Save changes" : "Post deal")}
+                <ArrowRight className="w-4 h-4" />
               </button>
+              {isEdit && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/deal/${editId}`)}
+                  className="w-full mt-3 py-2.5 text-sm text-neutral-500 hover:text-black transition-colors"
+                  data-testid="cancel-edit-btn"
+                >
+                  Cancel
+                </button>
+              )}
             </div>
           </div>
         </form>

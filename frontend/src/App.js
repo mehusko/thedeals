@@ -31,6 +31,14 @@ const Shell = () => {
           }
         />
         <Route
+          path="/edit/:id"
+          element={
+            <ProtectedRoute>
+              <PostDeal mode="edit" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/my-deals"
           element={
             <ProtectedRoute>

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../lib/api";
 import DealCard from "../components/DealCard";
-import { Plus } from "lucide-react";
+import { Plus, Pencil } from "lucide-react";
 
 export default function MyDeals() {
   const [deals, setDeals] = useState([]);
@@ -45,7 +45,19 @@ export default function MyDeals() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="my-deals-grid">
-            {deals.map((d) => <DealCard key={d.id} deal={d} />)}
+            {deals.map((d) => (
+              <div key={d.id} className="relative group">
+                <DealCard deal={d} />
+                <Link
+                  to={`/edit/${d.id}`}
+                  className="absolute top-3 right-3 z-10 bg-white border border-black px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black hover:text-white"
+                  data-testid={`my-deal-edit-${d.id}`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Edit
+                </Link>
+              </div>
+            ))}
           </div>
         )}
       </div>

@@ -3,10 +3,18 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import api from "../lib/api";
 import TagBadge from "../components/TagBadge";
 import { useAuth } from "../contexts/AuthContext";
-import { ArrowLeft, Phone, Mail, Calendar, User, Trash2, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Phone, Mail, Calendar, User, Trash2, ShieldAlert, Pencil } from "lucide-react";
 
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1604578762246-41134e37f9cc?crop=entropy&cs=srgb&fm=jpg&w=1200&q=80";
+
+function resolveImage(url) {
+  if (!url) return FALLBACK_IMG;
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/api/")) return `${BACKEND_URL}${url}`;
+  return url;
+}
 
 export default function DealDetail() {
   const { id } = useParams();
@@ -67,7 +75,7 @@ export default function DealDetail() {
           <div className="lg:col-span-7">
             <div className="border border-neutral-200 bg-neutral-100 aspect-[4/3] overflow-hidden">
               <img
-                src={deal.image_url || FALLBACK_IMG}
+                src={resolveImage(deal.image_url)}
                 alt={deal.title}
                 className="w-full h-full object-cover"
                 onError={(e) => (e.currentTarget.src = FALLBACK_IMG)}
@@ -151,13 +159,23 @@ export default function DealDetail() {
             {isOwner && (
               <div className="mt-8 pt-6 border-t border-neutral-200">
                 {!confirmingDelete ? (
-                  <button
-                    onClick={() => setConfirmingDelete(true)}
-                    className="text-sm text-[#FF3B30] hover:underline inline-flex items-center gap-2"
-                    data-testid="delete-deal-btn"
-                  >
-                    <Trash2 className="w-4 h-4" /> Delete this deal
-                  </button>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <Link
+                      to={`/edit/${deal.id}`}
+                      className="text-sm text-black hover:underline inline-flex items-center gap-2 font-medium"
+                      data-testid="edit-deal-btn"
+                    >
+                      <Pencil className="w-4 h-4" /> Edit this deal
+                    </Link>
+                    <span className="text-neutral-300">·</span>
+                    <button
+                      onClick={() => setConfirmingDelete(true)}
+                      className="text-sm text-[#FF3B30] hover:underline inline-flex items-center gap-2"
+                      data-testid="delete-deal-btn"
+                    >
+                      <Trash2 className="w-4 h-4" /> Delete this deal
+                    </button>
+                  </div>
                 ) : (
                   <div className="border border-[#FF3B30] bg-[#FF3B30]/5 p-4">
                     <div className="flex items-start gap-2 text-sm text-[#FF3B30] mb-3">

@@ -8,10 +8,11 @@ import uuid
 import logging
 import bcrypt
 import jwt
+import requests
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, Query, UploadFile, File
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr, ConfigDict
@@ -24,6 +25,77 @@ db = client[os.environ['DB_NAME']]
 
 JWT_SECRET = os.environ['JWT_SECRET']
 JWT_ALGORITHM = "HS256"
+
+# ---------- Object Storage (Emergent) ----------
+STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
+EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY")
+APP_NAME = "dealsmv"
+storage_key: Optional[str] = None
+
+MIME_TYPES = {
+    "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
+    "gif": "image/gif", "webp": "image/webp",
+}
+
+def init_storage() -> Optional[str]:
+    global storage_key
+    if storage_key:
+        return storage_key
+    if not EMERGENT_KEY:
+        return None
+    try:
+        resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_KEY}, timeout=30)
+        resp.raise_for_status()
+        storage_key = resp.json()["storage_key"]
+        return storage_key
+    except Exception as e:
+        logging.error(f"Storage init failed: {e}")
+        return None
+
+
+def put_object(path: str, data: bytes, content_type: str) -> dict:
+    key = init_storage()
+    if not key:
+        raise HTTPException(status_code=500, detail="Storage not available")
+    resp = requests.put(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key, "Content-Type": content_type},
+        data=data, timeout=120,
+    )
+    if resp.status_code == 403:
+        # Refresh key once
+        global storage_key
+        storage_key = None
+        key = init_storage()
+        resp = requests.put(
+            f"{STORAGE_URL}/objects/{path}",
+            headers={"X-Storage-Key": key, "Content-Type": content_type},
+            data=data, timeout=120,
+        )
+    resp.raise_for_status()
+    return resp.json()
+
+
+def get_object(path: str):
+    key = init_storage()
+    if not key:
+        raise HTTPException(status_code=500, detail="Storage not available")
+    resp = requests.get(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key}, timeout=60,
+    )
+    if resp.status_code == 403:
+        global storage_key
+        storage_key = None
+        key = init_storage()
+        resp = requests.get(
+            f"{STORAGE_URL}/objects/{path}",
+            headers={"X-Storage-Key": key}, timeout=60,
+        )
+    if resp.status_code == 404:
+        raise HTTPException(status_code=404, detail="File not found")
+    resp.raise_for_status()
+    return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
 
 app = FastAPI(title="DealsMV API")
 api_router = APIRouter(prefix="/api")
@@ -283,9 +355,88 @@ async def delete_deal(deal_id: str, current=Depends(get_current_user)):
     return {"ok": True}
 
 
+@api_router.put("/deals/{deal_id}", response_model=Deal)
+async def update_deal(deal_id: str, payload: DealCreate, current=Depends(get_current_user)):
+    doc = await db.deals.find_one({"id": deal_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Deal not found")
+    if doc["user_id"] != current["id"] and current.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Not allowed")
+    if payload.category not in CATEGORIES:
+        raise HTTPException(status_code=400, detail="Invalid category")
+    cleaned_tags = []
+    for t in payload.tags:
+        tu = t.upper().strip()
+        if tu in VALID_TAGS and tu not in cleaned_tags:
+            cleaned_tags.append(tu)
+    update = {
+        "title": payload.title.strip(),
+        "description": payload.description.strip(),
+        "price": payload.price,
+        "contact_phone": payload.contact_phone or doc.get("contact_phone"),
+        "contact_email": payload.contact_email or doc.get("contact_email"),
+        "image_url": payload.image_url,
+        "category": payload.category,
+        "tags": cleaned_tags,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.deals.update_one({"id": deal_id}, {"$set": update})
+    updated = await db.deals.find_one({"id": deal_id}, {"_id": 0})
+    if isinstance(updated.get("created_at"), str):
+        updated["created_at"] = datetime.fromisoformat(updated["created_at"])
+    return updated
+
+
+# ---------- Upload Endpoints ----------
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024  # 8 MB
+
+@api_router.post("/upload")
+async def upload(file: UploadFile = File(...), current=Depends(get_current_user)):
+    data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File too large (max 8MB)")
+    if len(data) == 0:
+        raise HTTPException(status_code=400, detail="Empty file")
+    filename = file.filename or "upload"
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+    if ext not in MIME_TYPES:
+        raise HTTPException(status_code=400, detail="Unsupported file type. Use JPG, PNG, GIF, or WEBP.")
+    content_type = MIME_TYPES[ext]
+    file_id = str(uuid.uuid4())
+    path = f"{APP_NAME}/uploads/{current['id']}/{file_id}.{ext}"
+    result = put_object(path, data, content_type)
+    stored_path = result["path"]
+    await db.files.insert_one({
+        "id": file_id,
+        "storage_path": stored_path,
+        "original_filename": filename,
+        "content_type": content_type,
+        "size": result.get("size", len(data)),
+        "user_id": current["id"],
+        "is_deleted": False,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    return {"path": stored_path, "url": f"/api/files/{stored_path}"}
+
+
+@api_router.get("/files/{path:path}")
+async def download(path: str):
+    record = await db.files.find_one({"storage_path": path, "is_deleted": False})
+    if not record:
+        raise HTTPException(status_code=404, detail="File not found")
+    data, content_type = get_object(path)
+    return Response(
+        content=data,
+        media_type=record.get("content_type", content_type),
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 # ---------- Startup ----------
 @app.on_event("startup")
 async def startup():
+    # Init object storage (best effort)
+    init_storage()
     await db.users.create_index("email", unique=True)
     await db.users.create_index("id", unique=True)
     await db.deals.create_index("id", unique=True)

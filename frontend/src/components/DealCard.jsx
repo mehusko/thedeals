@@ -1,10 +1,18 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, MapPin } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import TagBadge from "./TagBadge";
 
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1604578762246-41134e37f9cc?crop=entropy&cs=srgb&fm=jpg&w=800&q=80";
+
+function resolveImage(url) {
+  if (!url) return FALLBACK_IMG;
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/api/")) return `${BACKEND_URL}${url}`;
+  return url;
+}
 
 const formatRelative = (dateStr) => {
   if (!dateStr) return "";
@@ -34,7 +42,7 @@ const DealCard = ({ deal, featured = false }) => {
     >
       <div className="aspect-[4/3] bg-neutral-100 overflow-hidden relative">
         <img
-          src={hasImage ? deal.image_url : FALLBACK_IMG}
+          src={hasImage ? resolveImage(deal.image_url) : FALLBACK_IMG}
           alt={deal.title}
           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
           onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }}

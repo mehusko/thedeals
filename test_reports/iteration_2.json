@@ -1,0 +1,65 @@
+{
+  "summary": "Iteration 2: comprehensive backend + frontend testing of edit-deal and image-upload features for DealsMV. 18/18 new pytest cases pass and all 7 frontend e2e flows pass. Both new features (PUT /api/deals/{id} and POST /api/upload + GET /api/files/{path}) work end-to-end with Emergent object storage. No critical or minor bugs found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_dealsmv_v2.py",
+    "/app/backend/tests/test_dealsconnect.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py: PUT /api/deals/{id} accepts the same DealCreate model, meaning every field is required on edit. Currently works because the frontend always re-sends all fields, but a Pydantic DealUpdate (all-optional) would be safer for partial updates and future-proofing.",
+    "server.py: POST /api/upload reads the entire request body into memory before size check (data = await file.read()). For a max of 8MB this is acceptable; for larger limits prefer streaming. Also enforce server-side magic-byte sniffing in addition to extension+content-type to prevent disguised payloads.",
+    "server.py: /api/files/{path:path} is fully public by design, but the file record in db.files is queried by storage_path with is_deleted:false — a path-traversal style payload like '../' could match neighboring uploads if storage backend ever changes. Current Emergent storage path scheme prevents this; consider explicitly rejecting paths not starting with 'dealsmv/uploads/'.",
+    "server.py: init_storage caches the storage_key in a module-level global without a lock. Acceptable for a single uvicorn worker, but under multi-worker deployment each worker will init independently (fine, but worth noting).",
+    "PostDeal.jsx & DealDetail.jsx & DealCard.jsx duplicate the resolveImage helper. Extract into /src/lib/url.js for DRY (~10 lines duplicated across 3 files).",
+    "MyDeals.jsx: edit overlay is only visible on hover (opacity-0 group-hover). On touch devices users cannot hover — consider showing it always on small screens or via long-press.",
+    "Server still uses deprecated @app.on_event('startup'/'shutdown'); migrate to lifespan handlers in a future cleanup.",
+    "Admin seeding uses the legacy default 'admin@dealsconnect.com' if ADMIN_EMAIL env is missing; .env explicitly sets it to admin@dealsmv.com, so both admin accounts coexist (legacy was created by previous iteration). Tests verified both still log in."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_dealsmv_v2.py"
+  ],
+  "success_rate": {"backend": "100% (18/18 new tests)", "frontend": "100% (7/7 e2e flows)"},
+  "test_credentials": "admin@dealsmv.com / admin123 (works); admin@dealsconnect.com / admin123 (legacy, works); E2E created users e2e_*@dealsmv.com / testpass123",
+  "seed_data_creation": "Tests created a handful of TEST_-prefixed users and deals. The owner e2e flow cleaned up by relying on deal lifecycle but a few uploaded PNGs + deals remain (Furniture 'TEST v2 Laptop EDITED' etc). Not blocking.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Regression suite: pytest /app/backend/tests/ --junitxml=/app/test_reports/pytest/pytest_results.xml runs both test_dealsconnect.py (iteration 1) and test_dealsmv_v2.py (iteration 2). For upload tests we generate valid PNG bytes in-memory via zlib (see _png_bytes helper). The /api/files/{path:path} endpoint is public and used by <img src> directly via REACT_APP_BACKEND_URL. EMERGENT_LLM_KEY is the object storage key (Emergent integration), already set in /app/backend/.env. No mocks anywhere.",
+  "verified_features": {
+    "backend": [
+      "POST /api/upload requires auth (401)",
+      "POST /api/upload accepts PNG and returns {path, url:/api/files/...}",
+      "POST /api/upload rejects unsupported types (400)",
+      "POST /api/upload rejects >8MB (413)",
+      "GET /api/files/{path} serves image with image/* content-type",
+      "GET /api/files/{path} returns 404 for unknown path",
+      "PUT /api/deals/{id} requires auth (401)",
+      "PUT /api/deals/{id} returns 404 for missing deal",
+      "PUT /api/deals/{id} returns 403 for non-owner",
+      "PUT /api/deals/{id} returns 400 for invalid category",
+      "PUT /api/deals/{id} updates title/desc/price/category/tags/image_url for owner and persists",
+      "Admin can PUT any user's deal",
+      "Regression: admin login (both admins), list deals, meta categories still pass"
+    ],
+    "frontend": [
+      "PostDeal page shows upload zone (no URL input present)",
+      "Selecting image uploads via /api/upload and shows preview with Remove",
+      "Created deal shows image via BACKEND_URL/api/files/... on DealDetail (naturalWidth>0)",
+      "Owner sees 'Edit this deal' Pencil button on DealDetail",
+      "Edit button navigates to /edit/:id and pre-fills title/desc/price/category/image preview",
+      "Saving edits returns to /deal/:id and shows updated values",
+      "Cancel button on edit page navigates back to deal detail",
+      "MyDeals shows hover Edit overlay linking to /edit/:id",
+      "Non-owner does NOT see Edit/Delete buttons on DealDetail"
+    ]
+  }
+}
