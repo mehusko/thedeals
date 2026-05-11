@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import api from "../lib/api";
 import DealCard from "../components/DealCard";
@@ -16,9 +16,14 @@ const QUICK_TAGS = [
 export default function Home() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [deals, setDeals] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [skip, setSkip] = useState(0);
   const [meta, setMeta] = useState({ categories: [], tags: [] });
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState(searchParams.get("q") || "");
+  const PAGE_SIZE = 12;
 
   const activeTag = searchParams.get("tag") || "All";
   const activeCategory = searchParams.get("category") || "All";
@@ -31,21 +36,57 @@ export default function Home() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    const params = {};
+    setSkip(0);
+    const params = { skip: 0, limit: PAGE_SIZE };
     if (activeTag !== "All") params.tag = activeTag;
     if (activeCategory !== "All") params.category = activeCategory;
     if (q) params.q = q;
     api
       .get("/deals", { params })
       .then(({ data }) => {
-        if (active) setDeals(data);
+        if (!active) return;
+        setDeals(data.items || []);
+        setTotal(data.total || 0);
+        setHasMore(data.has_more || false);
       })
-      .catch(() => active && setDeals([]))
+      .catch(() => {
+        if (!active) return;
+        setDeals([]);
+        setTotal(0);
+        setHasMore(false);
+      })
       .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
   }, [activeTag, activeCategory, q]);
+
+  const loadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    const nextSkip = skip + PAGE_SIZE;
+    const params = { skip: nextSkip, limit: PAGE_SIZE };
+    if (activeTag !== "All") params.tag = activeTag;
+    if (activeCategory !== "All") params.category = activeCategory;
+    if (q) params.q = q;
+    try {
+      const { data } = await api.get("/deals", { params });
+      setDeals((prev) => [...prev, ...(data.items || [])]);
+      setTotal(data.total || 0);
+      setHasMore(data.has_more || false);
+      setSkip(nextSkip);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  // Urgent count loaded separately so it's accurate across all pages
+  const [urgentCount, setUrgentCount] = useState(0);
+  useEffect(() => {
+    api.get("/deals", { params: { tag: "URGENT", limit: 1 } })
+      .then(({ data }) => setUrgentCount(data.total || 0))
+      .catch(() => {});
+  }, [total]);
 
   const updateParam = (key, value) => {
     const next = new URLSearchParams(searchParams);
@@ -58,14 +99,6 @@ export default function Home() {
     e.preventDefault();
     updateParam("q", search.trim());
   };
-
-  const counts = useMemo(() => {
-    const c = {};
-    deals.forEach((d) => {
-      d.tags?.forEach((t) => (c[t] = (c[t] || 0) + 1));
-    });
-    return c;
-  }, [deals]);
 
   return (
     <div className="min-h-screen bg-white">
@@ -143,12 +176,12 @@ export default function Home() {
               <img src={HERO_IMG} alt="Marketplace" className="w-full h-full object-cover" />
               <div className="absolute top-4 left-4 bg-white px-3 py-2">
                 <div className="overline text-neutral-500">Live now</div>
-                <div className="font-display font-bold text-2xl tracking-tight">{deals.length}</div>
+                <div className="font-display font-bold text-2xl tracking-tight">{total}</div>
                 <div className="text-xs text-neutral-600">Active deals</div>
               </div>
               <div className="absolute bottom-4 right-4 bg-[#FF3B30] text-white px-3 py-2">
                 <div className="overline text-white/80">Urgent now</div>
-                <div className="font-display font-bold text-2xl tracking-tight">{counts.URGENT || 0}</div>
+                <div className="font-display font-bold text-2xl tracking-tight">{urgentCount}</div>
               </div>
             </div>
           </div>
@@ -193,7 +226,7 @@ export default function Home() {
             <div className="overline text-neutral-500 mb-2">Live deals</div>
             <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
               {activeTag !== "All" ? `${activeTag} deals` : activeCategory !== "All" ? activeCategory : "All active deals"}
-              <span className="text-neutral-400 ml-3 text-xl">({deals.length})</span>
+              <span className="text-neutral-400 ml-3 text-xl">({total})</span>
             </h2>
           </div>
           <Link
@@ -230,13 +263,37 @@ export default function Home() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="deals-grid">
-            {deals.map((deal, i) => (
-              <div key={deal.id} className="fade-up" style={{ animationDelay: `${i * 40}ms` }}>
-                <DealCard deal={deal} />
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="deals-grid">
+              {deals.map((deal, i) => (
+                <div key={deal.id} className="fade-up" style={{ animationDelay: `${i * 40}ms` }}>
+                  <DealCard deal={deal} />
+                </div>
+              ))}
+            </div>
+
+            {hasMore && (
+              <div className="mt-12 flex flex-col items-center gap-3">
+                <button
+                  onClick={loadMore}
+                  disabled={loadingMore}
+                  className="btn-outline px-8 py-3 text-sm rounded-sm inline-flex items-center gap-2 disabled:opacity-60"
+                  data-testid="load-more-btn"
+                >
+                  {loadingMore ? "Loading…" : "Load more deals"}
+                </button>
+                <div className="overline text-neutral-400" data-testid="deals-pagination-info">
+                  Showing {deals.length} of {total}
+                </div>
               </div>
-            ))}
-          </div>
+            )}
+
+            {!hasMore && deals.length > 0 && total > PAGE_SIZE && (
+              <div className="mt-12 text-center overline text-neutral-400" data-testid="deals-end-marker">
+                — End of deals ({total} total) —
+              </div>
+            )}
+          </>
         )}
       </section>
 

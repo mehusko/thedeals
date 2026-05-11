@@ -31,22 +31,28 @@ const formatRelative = (dateStr) => {
 const DealCard = ({ deal, featured = false }) => {
   const hasImage = !!deal.image_url;
   const isUrgent = deal.tags?.includes("URGENT") || deal.tags?.includes("EMERGENCY");
+  const isExpired = !!deal.is_expired;
 
   return (
     <Link
       to={`/deal/${deal.id}`}
-      className={`deal-card-hover group block bg-white border border-neutral-200 overflow-hidden ${
+      className={`deal-card-hover group block bg-white border border-neutral-200 overflow-hidden relative ${
         featured ? "md:col-span-2" : ""
-      }`}
+      } ${isExpired ? "opacity-75" : ""}`}
       data-testid={`deal-card-${deal.id}`}
     >
       <div className="aspect-[4/3] bg-neutral-100 overflow-hidden relative">
         <img
           src={hasImage ? resolveImage(deal.image_url) : FALLBACK_IMG}
           alt={deal.title}
-          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+          className={`w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ${isExpired ? "grayscale" : ""}`}
           onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }}
         />
+        {isExpired && (
+          <div className="absolute inset-0 bg-black/40 flex items-center justify-center" data-testid={`expired-overlay-${deal.id}`}>
+            <span className="tag-badge tag-emergency">Expired</span>
+          </div>
+        )}
         {deal.tags?.length > 0 && (
           <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
             {deal.tags.slice(0, 2).map((t) => (

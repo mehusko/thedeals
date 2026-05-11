@@ -132,6 +132,7 @@ class DealCreate(BaseModel):
     image_url: Optional[str] = None
     category: str
     tags: List[str] = Field(default_factory=list)
+    expires_at: Optional[datetime] = None
 
 
 class Deal(BaseModel):
@@ -148,6 +149,14 @@ class Deal(BaseModel):
     user_id: str
     user_name: str
     created_at: datetime
+    expires_at: Optional[datetime] = None
+    is_expired: bool = False
+
+
+class DealList(BaseModel):
+    items: List[Deal]
+    total: int
+    has_more: bool
 
 
 CATEGORIES = ["Land", "Real Estate", "Guest House", "Electronics", "Furniture", "Fashion", "Vehicles", "Services", "Books", "Food", "Other"]
@@ -271,13 +280,34 @@ async def categories():
 
 
 # ---------- Deal Endpoints ----------
-@api_router.get("/deals", response_model=List[Deal])
+def _hydrate_deal(d: dict) -> dict:
+    """Parse datetime strings + add is_expired flag."""
+    if isinstance(d.get("created_at"), str):
+        d["created_at"] = datetime.fromisoformat(d["created_at"])
+    if isinstance(d.get("expires_at"), str):
+        d["expires_at"] = datetime.fromisoformat(d["expires_at"])
+    exp = d.get("expires_at")
+    if exp is not None:
+        # ensure timezone-aware comparison
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+            d["expires_at"] = exp
+        d["is_expired"] = exp <= datetime.now(timezone.utc)
+    else:
+        d["is_expired"] = False
+    return d
+
+
+@api_router.get("/deals", response_model=DealList)
 async def list_deals(
     category: Optional[str] = Query(None),
     tag: Optional[str] = Query(None),
     q: Optional[str] = Query(None),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(12, ge=1, le=60),
+    include_expired: bool = Query(False),
 ):
-    query = {}
+    query: dict = {}
     if category and category != "All":
         query["category"] = category
     if tag and tag != "All":
@@ -287,20 +317,21 @@ async def list_deals(
             {"title": {"$regex": q, "$options": "i"}},
             {"description": {"$regex": q, "$options": "i"}},
         ]
-    docs = await db.deals.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
-    for d in docs:
-        if isinstance(d.get("created_at"), str):
-            d["created_at"] = datetime.fromisoformat(d["created_at"])
-    return docs
+    if not include_expired:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        query["$and"] = query.get("$and", []) + [
+            {"$or": [{"expires_at": None}, {"expires_at": {"$exists": False}}, {"expires_at": {"$gt": now_iso}}]}
+        ]
+    total = await db.deals.count_documents(query)
+    cursor = db.deals.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit)
+    docs = [_hydrate_deal(d) for d in await cursor.to_list(limit)]
+    return {"items": docs, "total": total, "has_more": skip + len(docs) < total}
 
 
 @api_router.get("/deals/mine", response_model=List[Deal])
 async def my_deals(current=Depends(get_current_user)):
     docs = await db.deals.find({"user_id": current["id"]}, {"_id": 0}).sort("created_at", -1).to_list(500)
-    for d in docs:
-        if isinstance(d.get("created_at"), str):
-            d["created_at"] = datetime.fromisoformat(d["created_at"])
-    return docs
+    return [_hydrate_deal(d) for d in docs]
 
 
 @api_router.get("/deals/{deal_id}", response_model=Deal)
@@ -308,9 +339,7 @@ async def get_deal(deal_id: str):
     doc = await db.deals.find_one({"id": deal_id}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Deal not found")
-    if isinstance(doc.get("created_at"), str):
-        doc["created_at"] = datetime.fromisoformat(doc["created_at"])
-    return doc
+    return _hydrate_deal(doc)
 
 
 @api_router.post("/deals", response_model=Deal)
@@ -324,6 +353,7 @@ async def create_deal(payload: DealCreate, current=Depends(get_current_user)):
             cleaned_tags.append(tu)
     deal_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc)
+    expires_iso = payload.expires_at.astimezone(timezone.utc).isoformat() if payload.expires_at else None
     doc = {
         "id": deal_id,
         "title": payload.title.strip(),
@@ -337,11 +367,11 @@ async def create_deal(payload: DealCreate, current=Depends(get_current_user)):
         "user_id": current["id"],
         "user_name": current["name"],
         "created_at": now.isoformat(),
+        "expires_at": expires_iso,
     }
     await db.deals.insert_one(doc)
-    doc["created_at"] = now
     doc.pop("_id", None)
-    return doc
+    return _hydrate_deal(doc)
 
 
 @api_router.delete("/deals/{deal_id}")
@@ -369,6 +399,7 @@ async def update_deal(deal_id: str, payload: DealCreate, current=Depends(get_cur
         tu = t.upper().strip()
         if tu in VALID_TAGS and tu not in cleaned_tags:
             cleaned_tags.append(tu)
+    expires_iso = payload.expires_at.astimezone(timezone.utc).isoformat() if payload.expires_at else None
     update = {
         "title": payload.title.strip(),
         "description": payload.description.strip(),
@@ -378,13 +409,12 @@ async def update_deal(deal_id: str, payload: DealCreate, current=Depends(get_cur
         "image_url": payload.image_url,
         "category": payload.category,
         "tags": cleaned_tags,
+        "expires_at": expires_iso,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.deals.update_one({"id": deal_id}, {"$set": update})
     updated = await db.deals.find_one({"id": deal_id}, {"_id": 0})
-    if isinstance(updated.get("created_at"), str):
-        updated["created_at"] = datetime.fromisoformat(updated["created_at"])
-    return updated
+    return _hydrate_deal(updated)
 
 
 # ---------- Upload Endpoints ----------
@@ -443,6 +473,7 @@ async def startup():
     await db.deals.create_index("user_id")
     await db.deals.create_index("category")
     await db.deals.create_index("tags")
+    await db.deals.create_index("expires_at")
     # Seed admin
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@dealsconnect.com").lower()
     admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")

@@ -225,9 +225,12 @@ class TestRegression:
         assert r.status_code == 200
 
     def test_list_deals_public(self):
+        # Updated for iteration_3: response is {items,total,has_more}
         r = requests.get(f"{API}/deals")
         assert r.status_code == 200
-        assert isinstance(r.json(), list)
+        body = r.json()
+        assert isinstance(body, dict)
+        assert "items" in body and "total" in body and "has_more" in body
 
     def test_categories_meta(self):
         r = requests.get(f"{API}/meta/categories")

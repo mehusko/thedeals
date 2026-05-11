@@ -157,25 +157,28 @@ class TestDeals:
         assert "_id" not in fetched
 
     def test_list_deals_public(self):
-        r = requests.get(f"{API}/deals")
+        # Updated for iteration_3: response shape is {items,total,has_more}; raise limit to cover seeded deal
+        r = requests.get(f"{API}/deals", params={"limit": 60})
         assert r.status_code == 200
-        deals = r.json()
-        assert isinstance(deals, list)
+        body = r.json()
+        assert isinstance(body, dict)
+        assert "items" in body and "total" in body and "has_more" in body
+        deals = body["items"]
         assert any(d["id"] == TestDeals.created_deal_id for d in deals)
         for d in deals:
             assert "_id" not in d
 
     def test_filter_by_category_and_tag(self):
-        r = requests.get(f"{API}/deals", params={"category": "Electronics", "tag": "HOT"})
+        r = requests.get(f"{API}/deals", params={"category": "Electronics", "tag": "HOT", "limit": 60})
         assert r.status_code == 200
-        deals = r.json()
+        deals = r.json()["items"]
         assert all(d["category"] == "Electronics" and "HOT" in d["tags"] for d in deals)
         assert any(d["id"] == TestDeals.created_deal_id for d in deals)
 
     def test_search_query(self):
-        r = requests.get(f"{API}/deals", params={"q": "iphone"})
+        r = requests.get(f"{API}/deals", params={"q": "iphone", "limit": 60})
         assert r.status_code == 200
-        deals = r.json()
+        deals = r.json()["items"]
         assert any(d["id"] == TestDeals.created_deal_id for d in deals)
         # all results should match (case-insensitive)
         for d in deals:

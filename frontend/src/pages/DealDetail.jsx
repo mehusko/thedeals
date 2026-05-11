@@ -62,6 +62,8 @@ export default function DealDetail() {
 
   const isOwner = user && user !== false && user.id === deal.user_id;
   const createdDate = new Date(deal.created_at).toLocaleString();
+  const expiresDate = deal.expires_at ? new Date(deal.expires_at) : null;
+  const isExpired = !!deal.is_expired;
 
   return (
     <div className="min-h-screen bg-white">
@@ -87,6 +89,9 @@ export default function DealDetail() {
           {/* Info */}
           <div className="lg:col-span-5">
             <div className="flex flex-wrap gap-2 mb-4" data-testid="deal-detail-tags">
+              {isExpired && (
+                <span className="tag-badge tag-emergency" data-testid="expired-badge">Expired</span>
+              )}
               {deal.tags?.map((t) => <TagBadge key={t} tag={t} />)}
             </div>
 
@@ -151,9 +156,20 @@ export default function DealDetail() {
               )}
             </div>
 
-            <div className="mt-6 flex items-center gap-2 text-xs text-neutral-500">
-              <Calendar className="w-3.5 h-3.5" />
-              Posted {createdDate}
+            <div className="mt-6 flex flex-col gap-1.5 text-xs text-neutral-500">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-3.5 h-3.5" />
+                Posted {createdDate}
+              </div>
+              {expiresDate && (
+                <div
+                  className={`flex items-center gap-2 ${isExpired ? "text-[#FF3B30] font-medium" : ""}`}
+                  data-testid="deal-detail-expiry"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  {isExpired ? "Expired" : "Expires"} {expiresDate.toLocaleString()}
+                </div>
+              )}
             </div>
 
             {isOwner && (

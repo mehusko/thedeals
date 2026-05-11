@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import api, { formatApiErrorDetail, API } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
 import TagBadge from "../components/TagBadge";
-import { ArrowRight, DollarSign, Upload, X, Loader2 } from "lucide-react";
+import { ArrowRight, DollarSign, Upload, X, Loader2, Calendar } from "lucide-react";
 
 const TAGS = ["HOT", "URGENT", "EMERGENCY", "EXCHANGE", "OFFER"];
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -31,6 +31,7 @@ export default function PostDeal({ mode = "create" }) {
     image_url: "",
     category: "",
     tags: [],
+    expires_at: "",
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -51,6 +52,15 @@ export default function PostDeal({ mode = "create" }) {
       .get(`/deals/${editId}`)
       .then(({ data }) => {
         if (!active) return;
+        // Convert ISO datetime to YYYY-MM-DDTHH:mm for datetime-local input
+        let expiresLocal = "";
+        if (data.expires_at) {
+          const d = new Date(data.expires_at);
+          if (!Number.isNaN(d.getTime())) {
+            const pad = (n) => String(n).padStart(2, "0");
+            expiresLocal = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+          }
+        }
         setForm({
           title: data.title || "",
           description: data.description || "",
@@ -60,6 +70,7 @@ export default function PostDeal({ mode = "create" }) {
           image_url: data.image_url || "",
           category: data.category || "",
           tags: data.tags || [],
+          expires_at: expiresLocal,
         });
       })
       .catch(() => setError("Could not load deal"))
@@ -124,6 +135,7 @@ export default function PostDeal({ mode = "create" }) {
         image_url: form.image_url.trim() || null,
         category: form.category,
         tags: form.tags,
+        expires_at: form.expires_at ? new Date(form.expires_at).toISOString() : null,
       };
       const { data } = isEdit
         ? await api.put(`/deals/${editId}`, payload)
@@ -219,6 +231,61 @@ export default function PostDeal({ mode = "create" }) {
                         <option key={c} value={c}>{c}</option>
                       ))}
                     </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium block mb-1.5">
+                    Expiry date <span className="text-neutral-400 font-normal">(optional — auto-hide after this time)</span>
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1 flex items-center border border-neutral-300 focus-within:border-black bg-white">
+                      <Calendar className="w-4 h-4 ml-3 text-neutral-400" />
+                      <input
+                        type="datetime-local"
+                        value={form.expires_at}
+                        min={new Date().toISOString().slice(0, 16)}
+                        onChange={(e) => setForm({ ...form, expires_at: e.target.value })}
+                        className="flex-1 px-3 py-3 outline-none text-sm bg-transparent"
+                        data-testid="deal-expiry-input"
+                      />
+                    </div>
+                    {form.expires_at && (
+                      <button
+                        type="button"
+                        onClick={() => setForm({ ...form, expires_at: "" })}
+                        className="text-xs text-neutral-500 hover:text-black px-2"
+                        data-testid="clear-expiry-btn"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2" data-testid="expiry-quick-options">
+                    {[
+                      { label: "+1 day", days: 1 },
+                      { label: "+3 days", days: 3 },
+                      { label: "+7 days", days: 7 },
+                      { label: "+30 days", days: 30 },
+                    ].map((opt) => (
+                      <button
+                        type="button"
+                        key={opt.label}
+                        onClick={() => {
+                          const d = new Date();
+                          d.setDate(d.getDate() + opt.days);
+                          const pad = (n) => String(n).padStart(2, "0");
+                          setForm({
+                            ...form,
+                            expires_at: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
+                          });
+                        }}
+                        className="px-3 py-1 text-xs font-semibold border border-neutral-300 hover:border-black hover:bg-black hover:text-white transition-colors"
+                        data-testid={`expiry-quick-${opt.days}d`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
