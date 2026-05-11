@@ -1,0 +1,115 @@
+{
+  "theme": "LIGHT",
+  "archetype": "4 (Swiss & High-Contrast)",
+  "brand": {
+    "name": "DealsConnect",
+    "description": "A minimal, high-contrast marketplace for connecting people with hot, urgent, and exchange deals."
+  },
+  "typography": {
+    "headings": {
+      "family": "Outfit",
+      "weights": ["400", "700"],
+      "usage": "H1-H4, expressive, tight letter spacing (tracking-tight)."
+    },
+    "body": {
+      "family": "Work Sans",
+      "weights": ["400", "500", "600"],
+      "usage": "Paragraphs, labels, small text."
+    },
+    "rules": [
+      "Headings (Size > 32px): MUST use tracking-tight.",
+      "Overlines / Labels: MUST be Uppercase + Tiny + Wide Spacing (tracking-[0.2em]).",
+      "H1 Max: text-4xl sm:text-5xl lg:text-6xl.",
+      "Never center align by default; define explicit alignment (mostly left-aligned for data)."
+    ]
+  },
+  "colors": {
+    "background": {
+      "primary": "#FFFFFF",
+      "secondary": "#F9FAFB",
+      "tertiary": "#F3F4F6"
+    },
+    "text": {
+      "primary": "#0A0A0A",
+      "secondary": "#4B5563",
+      "inverse": "#FFFFFF"
+    },
+    "accents": {
+      "primary": "#002FA7",
+      "urgent": "#FF3B30",
+      "hot": "#FFCC00",
+      "exchange": "#34C759",
+      "border": "#E5E7EB"
+    },
+    "rules": [
+      "Tinted Grey Rule: Neutral greys tinted slightly cool.",
+      "Hover states: focus:bg-blue-700 focus:text-white etc."
+    ]
+  },
+  "layout_spacing": {
+    "system": "Generous Spacing (p-6, p-8, p-12).",
+    "bento_grid": "Tetris Grid for Explore page (grid-cols-1 md:grid-cols-8 lg:grid-cols-12, gap-8).",
+    "dashboard_grid": "Control Room Grid for User Panel (tight gaps gap-4 or gap-6).",
+    "rules": [
+      "Grid children must be direct children.",
+      "Containers with border must have padding to avoid text collision (p-6 or p-8).",
+      "Optical alignment over geometrical alignment.",
+      "Mobile height limit for images: max-h-[80vh]."
+    ]
+  },
+  "components": {
+    "cards": "Flat background, 1px subtle border (border-border), no shadow. On hover: -translate-y-1, shadow-lg.",
+    "buttons": "Sharp edges or minimal rounded (rounded-sm). High contrast background (black or primary blue) with white text. Urgent tags in Signal Red.",
+    "inputs": "Shadcn UI base, customized to be flat with 1px border. Focus ring should be primary accent color.",
+    "badges": "Tags (Hot, Urgent, Exchange) use uppercase, tracking-[0.2em], text-xs, bold background colors with stark white text.",
+    "navigation": "Sticky Header with Crystal Glass (backdrop-blur-xl bg-white/70, 1px bottom border border-black/5). Links must be visible on desktop, no hamburger on desktop.",
+    "libraries": [
+      "lucide-react for icons",
+      "framer-motion for micro-interactions"
+    ]
+  },
+  "media": {
+    "images": [
+      {
+        "category": "hero_background",
+        "url": "https://images.unsplash.com/photo-1755236402930-d88517a84c49?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MjJ8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMG1pbmltYWwlMjBiYWNrZ3JvdW5kJTIwdGV4dHVyZXxlbnwwfHx8fDE3Nzg0ODAxODh8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Abstract geometric texture for hero background overlays."
+      },
+      {
+        "category": "product_tech_1",
+        "url": "https://images.unsplash.com/photo-1546868871-7041f2a55e12?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwxfHxtaW5pbWFsJTIwdGVjaCUyMHByb2R1Y3QlMjBnYWRnZXR8ZW58MHx8fHwxNzc4NDgwMTg4fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Apple Watch on stark background for Hot Deals."
+      },
+      {
+        "category": "product_tech_2",
+        "url": "https://images.unsplash.com/photo-1543493251-bc3e68468d1b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwyfHxtaW5pbWFsJTIwdGVjaCUyMHByb2R1Y3QlMjBnYWRnZXR8ZW58MHx8fHwxNzc4NDgwMTg4fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Blue watch for Exchange category."
+      },
+      {
+        "category": "product_interior_1",
+        "url": "https://images.unsplash.com/photo-1604578762246-41134e37f9cc?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MTN8MHwxfHNlYXJjaHwzfHxtaW5pbWFsJTIwaW50ZXJpb3IlMjBhcmNoaXRlY3R1cmUlMjBzcGFjZXxlbnwwfHx8fDE3Nzg0ODAxOTZ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Minimal interior space for furniture deals."
+      },
+      {
+        "category": "product_interior_2",
+        "url": "https://images.unsplash.com/photo-1676088933950-bae87cf34fee?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MTN8MHwxfHNlYXJjaHw0fHxtaW5pbWFsJTIwaW50ZXJpb3IlMjBhcmNoaXRlY3R1cmUlMjBzcGFjZXxlbnwwfHx8fDE3Nzg0ODAxOTZ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Kitchen setting for appliance deals."
+      }
+    ]
+  },
+  "accessibility_and_testing": {
+    "testing": "All interactive elements (buttons, links, inputs, badges) MUST have 'data-testid' in kebab-case based on role (e.g., 'deal-card', 'contact-seller-btn').",
+    "accessibility": "Contrast ratios > 4.5:1. aria-hidden on decorative icons. Support prefers-reduced-motion."
+  },
+  "instructions_to_main_agent": [
+    "Build a minimal, high-contrast marketplace for deals (Hot, Urgent, Emergency, Exchange).",
+    "Implement 'Swiss Grid' / Bento box layouts for the deals feed.",
+    "Use Outfit for Headings (tracking-tight) and Work Sans for body.",
+    "Ensure the Header is sticky with backdrop-blur-xl bg-white/70, NOT fully transparent.",
+    "Do NOT use 'Inter' for headings. Never use Vercel default look.",
+    "Use provided Unsplash URLs for placeholder products.",
+    "Include 'data-testid' on ALL interactive elements.",
+    "Tags like 'Urgent' or 'Hot Deal' must be highly visible (e.g., Signal Red or Warning Yellow background with Black/White text).",
+    "Use .jsx / .js files for React components."
+  ]
+}
