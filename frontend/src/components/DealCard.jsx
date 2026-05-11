@@ -46,7 +46,9 @@ const DealCard = ({ deal, featured = false }) => {
           src={hasImage ? resolveImage(deal.image_url) : FALLBACK_IMG}
           alt={deal.title}
           className={`w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ${isExpired ? "grayscale" : ""}`}
-          onError={(e) => { e.currentTarget.src = FALLBACK_IMG; }}
+          onError={(e) => { 
+            if (e.currentTarget.src !== FALLBACK_IMG) e.currentTarget.src = FALLBACK_IMG;
+          }}
         />
         {isExpired && (
           <div className="absolute inset-0 bg-black/40 flex items-center justify-center" data-testid={`expired-overlay-${deal.id}`}>
