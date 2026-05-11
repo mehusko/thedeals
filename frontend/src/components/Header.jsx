@@ -26,7 +26,7 @@ const Header = () => {
               <Tag className="w-4 h-4 text-white" strokeWidth={2.5} />
             </div>
             <span className="font-display text-xl font-bold tracking-tight">
-              DealsConnect
+              DealsMV
             </span>
           </Link>
 

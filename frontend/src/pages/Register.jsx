@@ -38,7 +38,7 @@ export default function Register() {
     <div className="min-h-[calc(100vh-4rem)] grid lg:grid-cols-2">
       <div className="hidden lg:flex flex-col justify-between bg-[#FFCC00] text-black p-12">
         <Link to="/" className="overline text-black/70" data-testid="register-back-home">
-          ← DealsConnect
+          ← DealsMV
         </Link>
         <div>
           <div className="overline text-black/70 mb-4">Join free</div>
@@ -48,10 +48,10 @@ export default function Register() {
             into <span className="underline decoration-4">connections.</span>
           </h1>
           <p className="text-sm text-black/70 mt-6 max-w-sm leading-relaxed">
-            Post deals, exchange items, share offers. People near you are waiting to connect.
+            Post land, real estate, guest houses, and any deals — exchange items, share offers. People near you are waiting to connect.
           </p>
         </div>
-        <div className="text-xs text-black/60">© 2026 DealsConnect</div>
+        <div className="text-xs text-black/60">© 2026 DealsMV</div>
       </div>
 
       <div className="flex items-center justify-center p-6 sm:p-10">

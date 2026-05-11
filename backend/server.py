@@ -25,7 +25,7 @@ db = client[os.environ['DB_NAME']]
 JWT_SECRET = os.environ['JWT_SECRET']
 JWT_ALGORITHM = "HS256"
 
-app = FastAPI(title="DealsConnect API")
+app = FastAPI(title="DealsMV API")
 api_router = APIRouter(prefix="/api")
 
 
@@ -78,7 +78,7 @@ class Deal(BaseModel):
     created_at: datetime
 
 
-CATEGORIES = ["Electronics", "Furniture", "Fashion", "Vehicles", "Services", "Real Estate", "Books", "Food", "Other"]
+CATEGORIES = ["Land", "Real Estate", "Guest House", "Electronics", "Furniture", "Fashion", "Vehicles", "Services", "Books", "Food", "Other"]
 VALID_TAGS = ["HOT", "URGENT", "EMERGENCY", "EXCHANGE", "OFFER"]
 
 

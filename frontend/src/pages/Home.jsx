@@ -83,8 +83,8 @@ export default function Home() {
               </span>
             </h1>
             <p className="mt-6 text-base sm:text-lg text-neutral-600 max-w-xl leading-relaxed">
-              Post hot deals, urgent sales, emergency offers, and exchanges.
-              Browse what your community is selling — and connect directly.
+              Post land, real estate, guest houses, hot deals, urgent sales, and exchanges.
+              Browse what your community is offering — and connect directly.
             </p>
 
             <form onSubmit={onSearch} className="mt-8 flex items-stretch max-w-xl border border-black bg-white" data-testid="hero-search-form">
@@ -272,7 +272,7 @@ export default function Home() {
 
       <footer className="border-t border-neutral-200">
         <div className="max-w-7xl mx-auto px-6 lg:px-10 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-xs text-neutral-500 overline">© 2026 DealsConnect</div>
+          <div className="text-xs text-neutral-500 overline">© 2026 DealsMV</div>
           <div className="text-xs text-neutral-500">Built for people who love a good deal.</div>
         </div>
       </footer>
