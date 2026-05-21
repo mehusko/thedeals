@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Images } from "lucide-react";
 import TagBadge from "./TagBadge";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -32,6 +32,7 @@ const DealCard = ({ deal, featured = false }) => {
   const hasImage = !!deal.image_url;
   const isUrgent = deal.tags?.includes("URGENT") || deal.tags?.includes("EMERGENCY");
   const isExpired = !!deal.is_expired;
+  const imageCount = deal.images?.length || (deal.image_url ? 1 : 0);
 
   return (
     <Link
@@ -53,6 +54,12 @@ const DealCard = ({ deal, featured = false }) => {
         {isExpired && (
           <div className="absolute inset-0 bg-black/40 flex items-center justify-center" data-testid={`expired-overlay-${deal.id}`}>
             <span className="tag-badge tag-emergency">Expired</span>
+          </div>
+        )}
+        {imageCount > 1 && !isExpired && (
+          <div className="absolute top-3 right-3 bg-black/80 text-white px-2 py-1 text-[10px] font-bold tracking-wider inline-flex items-center gap-1" data-testid={`image-count-${deal.id}`}>
+            <Images className="w-3 h-3" strokeWidth={2.5} />
+            {imageCount}
           </div>
         )}
         {deal.tags?.length > 0 && (

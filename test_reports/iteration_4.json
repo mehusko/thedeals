@@ -1,0 +1,45 @@
+{
+  "summary": "Iteration 4: Tested multiple-images-per-deal (gallery) feature end-to-end for DealsMV. Backend: 70/70 pytest pass (16 new v4 + 54 regression v1/v2/v3). Frontend: all 13 critical gallery flows pass — multi-upload, cover/remove/reorder, COVER badge, 0/8 counter, upload-zone hide at 8, detail-page thumbnail strip & active border, image-count badge on cards, edit pre-fill, single-image hides thumbs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_dealsmv_v4.py",
+    "/app/backend/tests/test_dealsmv_v3.py",
+    "/app/backend/tests/test_dealsmv_v2.py",
+    "/app/backend/tests/test_dealsconnect.py",
+    "/app/test_reports/pytest/pytest_results.xml",
+    "/app/test_reports/pytest/v4_results.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: Add a server-side guard on PUT/POST DealCreate.images so payloads >8 still 200 (current behaviour: server silently truncates via _normalize_images — verified by test_create_caps_at_8). If a stricter UX is desired, return a 400 with a clear message instead. Current behaviour is acceptable & documented.",
+    "OPTIONAL: Iteration_3's flagged MyDeals blank-page issue appears resolved — UI screenshot during cleanup shows /my-deals rendering deals correctly (8 in grid incl. expired/grayscale, image-count badges, urgent border)."
+  ],
+  "critical_code_review_comments": [
+    "server.py _normalize_images: dedupe + cap order is correct (dedupe first, then cap[:8]); handles None/empty strings via `if not u: continue` and `u.strip()` — solid.",
+    "server.py _hydrate_deal: back-compat hydration `if not d.get('images')` triggers when field is missing OR empty list. Safe because the only path that creates a deal now also writes images=[]. Good.",
+    "server.py create_deal/update_deal: image_url is always set to images[0] after _normalize_images — guarantees consistency between the two fields on every write. Good.",
+    "PostDeal.jsx onFileChange: uploads sequentially in a for-of loop. For 8 files this could be slow; consider Promise.all for parallel uploads. Not a bug, perf improvement.",
+    "PostDeal.jsx: removeImage uses index — fine, but if user clicks REMOVE on multiple images in quick succession before state flush, React batched updates make it safe.",
+    "DealDetail.jsx safeActiveIdx = Math.min(activeImageIdx, images.length - 1) prevents out-of-bounds after a backend-side update; nice defensive code.",
+    "DealCard.jsx imageCount uses deal.images?.length || (deal.image_url ? 1 : 0) — correctly falls back for legacy deals returned by older list endpoints; works because backend hydrates anyway.",
+    "Pre-existing carry-over from iter 3: server.py still uses deprecated @app.on_event hooks.",
+    "MAX_IMAGES_PER_DEAL=8 is defined in both backend (server.py) and frontend (PostDeal.jsx) — duplication. Consider exposing via /api/meta so they stay in sync."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_dealsmv_v4.py (NEW - 16 tests)"
+  ],
+  "success_rate": {"backend": "100% (70/70, incl. 16 new iteration_4 tests)", "frontend": "100% (13/13 verified flows for gallery feature)"},
+  "test_credentials": "admin@dealsmv.com / admin123 (used for frontend e2e); per-run users registered via /api/auth/register prefixed v4_*@dealsmv.com for backend tests.",
+  "seed_data_creation": "Backend v4: ~14 transient deals created via user_session, all cleaned up in module-scope cleanup fixture. Frontend e2e: created 2 deals ('TEST v4 e2e gallery deal', 'TEST v4 single image deal') and deleted both via UI delete flow.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run full backend regression: cd /app && REACT_APP_BACKEND_URL=https://urgent-deals-1.preview.emergentagent.com pytest backend/tests/ — 70 tests in <16s. New v4 covers: caps@8, dedupe, image_url<->images sync, PUT reorder/remove/clear, back-compat hydration, my-deals images. Frontend gallery feature fully working: PostDeal multi-upload via setInputFiles, COVER badge & black border on idx 0, MAKE COVER/REMOVE hover buttons (data-testids: gallery-image-{idx}, make-cover-{idx}, remove-image-{idx}), upload zone auto-hides at MAX_IMAGES=8, DealDetail thumbnail strip with data-testid='thumb-{idx}' (only renders when images.length>1), DealCard data-testid='image-count-{id}' badge top-right when >1 image. Iteration_3 MyDeals blank-page issue appears resolved (verified visually).",
+  "rca of the issue": "N/A — no bugs found."
+}

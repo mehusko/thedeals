@@ -24,13 +24,18 @@ export default function DealDetail() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     api
       .get(`/deals/${id}`)
-      .then(({ data }) => { if (active) setDeal(data); })
+      .then(({ data }) => {
+        if (!active) return;
+        setDeal(data);
+        setActiveImageIdx(0);
+      })
       .catch((err) => { if (active && err.response?.status === 404) setNotFound(true); })
       .finally(() => active && setLoading(false));
     return () => { active = false; };
@@ -64,6 +69,10 @@ export default function DealDetail() {
   const createdDate = new Date(deal.created_at).toLocaleString();
   const expiresDate = deal.expires_at ? new Date(deal.expires_at) : null;
   const isExpired = !!deal.is_expired;
+  const images = (deal.images && deal.images.length > 0)
+    ? deal.images
+    : (deal.image_url ? [deal.image_url] : []);
+  const safeActiveIdx = Math.min(activeImageIdx, Math.max(0, images.length - 1));
 
   return (
     <div className="min-h-screen bg-white">
@@ -73,17 +82,39 @@ export default function DealDetail() {
         </Link>
 
         <div className="grid lg:grid-cols-12 gap-10">
-          {/* Image */}
+          {/* Image Gallery */}
           <div className="lg:col-span-7">
             <div className="border border-neutral-200 bg-neutral-100 aspect-[4/3] overflow-hidden">
               <img
-                src={resolveImage(deal.image_url)}
-                alt={deal.title}
+                src={images.length > 0 ? resolveImage(images[safeActiveIdx]) : FALLBACK_IMG}
+                alt={`${deal.title} - photo ${safeActiveIdx + 1}`}
                 className="w-full h-full object-cover"
                 onError={(e) => (e.currentTarget.src = FALLBACK_IMG)}
                 data-testid="deal-detail-image"
               />
             </div>
+            {images.length > 1 && (
+              <div className="mt-3 grid grid-cols-5 sm:grid-cols-6 gap-2" data-testid="deal-detail-thumbnails">
+                {images.map((url, idx) => (
+                  <button
+                    key={`${url}-${idx}`}
+                    type="button"
+                    onClick={() => setActiveImageIdx(idx)}
+                    className={`relative aspect-square overflow-hidden border-2 transition-all ${
+                      idx === safeActiveIdx ? "border-black" : "border-neutral-200 hover:border-neutral-400"
+                    }`}
+                    data-testid={`thumb-${idx}`}
+                  >
+                    <img
+                      src={resolveImage(url)}
+                      alt={`Thumbnail ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                      onError={(e) => (e.currentTarget.src = FALLBACK_IMG)}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Info */}

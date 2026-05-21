@@ -130,6 +130,7 @@ class DealCreate(BaseModel):
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
     image_url: Optional[str] = None
+    images: List[str] = Field(default_factory=list)
     category: str
     tags: List[str] = Field(default_factory=list)
     expires_at: Optional[datetime] = None
@@ -144,6 +145,7 @@ class Deal(BaseModel):
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
     image_url: Optional[str] = None
+    images: List[str] = Field(default_factory=list)
     category: str
     tags: List[str] = Field(default_factory=list)
     user_id: str
@@ -280,21 +282,44 @@ async def categories():
 
 
 # ---------- Deal Endpoints ----------
+MAX_IMAGES_PER_DEAL = 8
+
+
+def _normalize_images(payload_images: List[str], payload_image_url: Optional[str]) -> tuple[List[str], Optional[str]]:
+    """Return (images, image_url) after dedup + cap. image_url = first image for backward compat."""
+    images: List[str] = []
+    for u in (payload_images or []):
+        if not u:
+            continue
+        u = u.strip()
+        if u and u not in images:
+            images.append(u)
+    if not images and payload_image_url:
+        u = payload_image_url.strip()
+        if u:
+            images = [u]
+    images = images[:MAX_IMAGES_PER_DEAL]
+    image_url = images[0] if images else None
+    return images, image_url
+
+
 def _hydrate_deal(d: dict) -> dict:
-    """Parse datetime strings + add is_expired flag."""
+    """Parse datetime strings + add is_expired flag + ensure images field is populated."""
     if isinstance(d.get("created_at"), str):
         d["created_at"] = datetime.fromisoformat(d["created_at"])
     if isinstance(d.get("expires_at"), str):
         d["expires_at"] = datetime.fromisoformat(d["expires_at"])
     exp = d.get("expires_at")
     if exp is not None:
-        # ensure timezone-aware comparison
         if exp.tzinfo is None:
             exp = exp.replace(tzinfo=timezone.utc)
             d["expires_at"] = exp
         d["is_expired"] = exp <= datetime.now(timezone.utc)
     else:
         d["is_expired"] = False
+    # Backward-compat for deals saved before multi-image support
+    if not d.get("images"):
+        d["images"] = [d["image_url"]] if d.get("image_url") else []
     return d
 
 
@@ -351,6 +376,7 @@ async def create_deal(payload: DealCreate, current=Depends(get_current_user)):
         tu = t.upper().strip()
         if tu in VALID_TAGS and tu not in cleaned_tags:
             cleaned_tags.append(tu)
+    images, image_url = _normalize_images(payload.images, payload.image_url)
     deal_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc)
     expires_iso = payload.expires_at.astimezone(timezone.utc).isoformat() if payload.expires_at else None
@@ -361,7 +387,8 @@ async def create_deal(payload: DealCreate, current=Depends(get_current_user)):
         "price": payload.price,
         "contact_phone": payload.contact_phone or current.get("phone"),
         "contact_email": payload.contact_email or current["email"],
-        "image_url": payload.image_url,
+        "image_url": image_url,
+        "images": images,
         "category": payload.category,
         "tags": cleaned_tags,
         "user_id": current["id"],
@@ -399,6 +426,7 @@ async def update_deal(deal_id: str, payload: DealCreate, current=Depends(get_cur
         tu = t.upper().strip()
         if tu in VALID_TAGS and tu not in cleaned_tags:
             cleaned_tags.append(tu)
+    images, image_url = _normalize_images(payload.images, payload.image_url)
     expires_iso = payload.expires_at.astimezone(timezone.utc).isoformat() if payload.expires_at else None
     update = {
         "title": payload.title.strip(),
@@ -406,7 +434,8 @@ async def update_deal(deal_id: str, payload: DealCreate, current=Depends(get_cur
         "price": payload.price,
         "contact_phone": payload.contact_phone or doc.get("contact_phone"),
         "contact_email": payload.contact_email or doc.get("contact_email"),
-        "image_url": payload.image_url,
+        "image_url": image_url,
+        "images": images,
         "category": payload.category,
         "tags": cleaned_tags,
         "expires_at": expires_iso,

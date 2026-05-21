@@ -28,7 +28,7 @@ export default function PostDeal({ mode = "create" }) {
     price: "",
     contact_phone: "",
     contact_email: "",
-    image_url: "",
+    images: [],
     category: "",
     tags: [],
     expires_at: "",
@@ -67,7 +67,9 @@ export default function PostDeal({ mode = "create" }) {
           price: data.price ?? "",
           contact_phone: data.contact_phone || "",
           contact_email: data.contact_email || "",
-          image_url: data.image_url || "",
+          images: data.images && data.images.length > 0
+            ? data.images
+            : (data.image_url ? [data.image_url] : []),
           category: data.category || "",
           tags: data.tags || [],
           expires_at: expiresLocal,
@@ -95,22 +97,37 @@ export default function PostDeal({ mode = "create" }) {
     }));
   };
 
+  const MAX_IMAGES = 8;
+
   const onFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
-      setError("Image too large (max 8MB)");
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    const remaining = MAX_IMAGES - form.images.length;
+    if (remaining <= 0) {
+      setError(`You can upload up to ${MAX_IMAGES} images.`);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
+    const toUpload = files.slice(0, remaining);
     setError("");
     setUploading(true);
+    const newUrls = [];
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const { data } = await api.post("/upload", fd, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      setForm((f) => ({ ...f, image_url: data.url }));
+      for (const file of toUpload) {
+        if (file.size > 8 * 1024 * 1024) {
+          setError(`"${file.name}" is too large (max 8MB).`);
+          continue;
+        }
+        const fd = new FormData();
+        fd.append("file", file);
+        const { data } = await api.post("/upload", fd, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        newUrls.push(data.url);
+      }
+      if (newUrls.length > 0) {
+        setForm((f) => ({ ...f, images: [...f.images, ...newUrls] }));
+      }
     } catch (err) {
       setError(formatApiErrorDetail(err.response?.data?.detail) || "Upload failed");
     } finally {
@@ -119,7 +136,17 @@ export default function PostDeal({ mode = "create" }) {
     }
   };
 
-  const removeImage = () => setForm((f) => ({ ...f, image_url: "" }));
+  const removeImage = (idx) =>
+    setForm((f) => ({ ...f, images: f.images.filter((_, i) => i !== idx) }));
+
+  const makeCover = (idx) =>
+    setForm((f) => {
+      if (idx === 0) return f;
+      const arr = [...f.images];
+      const [moved] = arr.splice(idx, 1);
+      arr.unshift(moved);
+      return { ...f, images: arr };
+    });
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -132,7 +159,8 @@ export default function PostDeal({ mode = "create" }) {
         price: form.price === "" || form.price === null ? null : Number(form.price),
         contact_phone: form.contact_phone.trim() || null,
         contact_email: form.contact_email.trim() || null,
-        image_url: form.image_url.trim() || null,
+        images: form.images,
+        image_url: form.images[0] || null,
         category: form.category,
         tags: form.tags,
         expires_at: form.expires_at ? new Date(form.expires_at).toISOString() : null,
@@ -155,8 +183,6 @@ export default function PostDeal({ mode = "create" }) {
       </div>
     );
   }
-
-  const previewUrl = resolveImageUrl(form.image_url);
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-neutral-50">
@@ -292,29 +318,58 @@ export default function PostDeal({ mode = "create" }) {
             </div>
 
             <div className="bg-white border border-neutral-200 p-6 lg:p-8">
-              <div className="overline text-neutral-500 mb-4">Image</div>
+              <div className="flex items-baseline justify-between mb-4">
+                <div className="overline text-neutral-500">Photos</div>
+                <span className="text-xs text-neutral-400">{form.images.length}/{MAX_IMAGES}</span>
+              </div>
 
-              {previewUrl ? (
-                <div className="relative aspect-[16/9] bg-neutral-100 border border-neutral-200 overflow-hidden">
-                  <img
-                    src={previewUrl}
-                    alt="Preview"
-                    className="w-full h-full object-cover"
-                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                  />
-                  <button
-                    type="button"
-                    onClick={removeImage}
-                    className="absolute top-3 right-3 bg-black text-white px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
-                    data-testid="remove-image-btn"
-                  >
-                    <X className="w-3.5 h-3.5" /> Remove
-                  </button>
+              {form.images.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4" data-testid="image-gallery">
+                  {form.images.map((url, idx) => {
+                    const src = resolveImageUrl(url);
+                    const isCover = idx === 0;
+                    return (
+                      <div
+                        key={`${url}-${idx}`}
+                        className={`relative aspect-square bg-neutral-100 border ${isCover ? "border-black" : "border-neutral-200"} overflow-hidden group`}
+                        data-testid={`gallery-image-${idx}`}
+                      >
+                        <img src={src} alt={`Photo ${idx + 1}`} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                        {isCover && (
+                          <div className="absolute top-2 left-2 bg-black text-white px-2 py-0.5 text-[10px] font-bold tracking-wider">
+                            COVER
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1">
+                          {!isCover && (
+                            <button
+                              type="button"
+                              onClick={() => makeCover(idx)}
+                              className="bg-white text-black px-2.5 py-1 text-[10px] font-bold tracking-wider hover:bg-[#FFCC00]"
+                              data-testid={`make-cover-${idx}`}
+                            >
+                              MAKE COVER
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => removeImage(idx)}
+                            className="bg-[#FF3B30] text-white px-2.5 py-1 text-[10px] font-bold tracking-wider hover:bg-black inline-flex items-center gap-1"
+                            data-testid={`remove-image-${idx}`}
+                          >
+                            <X className="w-3 h-3" /> REMOVE
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ) : (
+              )}
+
+              {form.images.length < MAX_IMAGES && (
                 <label
                   htmlFor="deal-image-upload"
-                  className={`flex flex-col items-center justify-center gap-3 aspect-[16/9] border-2 border-dashed border-neutral-300 bg-neutral-50 hover:border-black hover:bg-white cursor-pointer transition-colors ${uploading ? 'pointer-events-none opacity-60' : ''}`}
+                  className={`flex flex-col items-center justify-center gap-3 ${form.images.length > 0 ? "py-8" : "aspect-[16/9]"} border-2 border-dashed border-neutral-300 bg-neutral-50 hover:border-black hover:bg-white cursor-pointer transition-colors ${uploading ? 'pointer-events-none opacity-60' : ''}`}
                   data-testid="image-upload-zone"
                 >
                   {uploading ? (
@@ -325,8 +380,10 @@ export default function PostDeal({ mode = "create" }) {
                   ) : (
                     <>
                       <Upload className="w-6 h-6 text-neutral-500" />
-                      <span className="text-sm font-medium text-black">Click to upload an image</span>
-                      <span className="text-xs text-neutral-500">JPG, PNG, GIF, or WEBP · max 8MB</span>
+                      <span className="text-sm font-medium text-black">
+                        {form.images.length === 0 ? "Click to upload images" : "Add more images"}
+                      </span>
+                      <span className="text-xs text-neutral-500">JPG, PNG, GIF, or WEBP · up to {MAX_IMAGES} photos · max 8MB each</span>
                     </>
                   )}
                 </label>
@@ -337,10 +394,15 @@ export default function PostDeal({ mode = "create" }) {
                 id="deal-image-upload"
                 type="file"
                 accept="image/jpeg,image/png,image/gif,image/webp"
+                multiple
                 onChange={onFileChange}
                 className="hidden"
                 data-testid="deal-image-input"
               />
+
+              <p className="text-xs text-neutral-500 mt-3">
+                The first image is the cover (shown on the home page). Hover any image to remove it or make it the cover.
+              </p>
             </div>
 
             <div className="bg-white border border-neutral-200 p-6 lg:p-8">
