@@ -537,16 +537,26 @@ async def shutdown_db_client():
 
 app.include_router(api_router)
 
-# CORS - allow credentials with explicit origins
-frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
-allowed_origins = [
-    frontend_url,
-    "http://localhost:3000",
-]
+# CORS - honor CORS_ORIGINS env var (comma-separated) or "*" for wildcard.
+# Cookies require explicit origins; "*" disables credentials.
+cors_origins_str = os.environ.get("CORS_ORIGINS", "*").strip()
+frontend_url = os.environ.get("FRONTEND_URL", "").strip()
+
+if cors_origins_str == "*":
+    allowed_origins = ["*"]
+    allow_credentials = False
+else:
+    allowed_origins = [o.strip() for o in cors_origins_str.split(",") if o.strip()]
+    if frontend_url and frontend_url not in allowed_origins:
+        allowed_origins.append(frontend_url)
+    if "http://localhost:3000" not in allowed_origins:
+        allowed_origins.append("http://localhost:3000")
+    allow_credentials = True
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_credentials=True,
+    allow_credentials=allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
