@@ -278,11 +278,17 @@ async def me(current=Depends(get_current_user)):
 # ---------- Meta Endpoints ----------
 @api_router.get("/meta/categories")
 async def categories():
-    return {"categories": CATEGORIES, "tags": VALID_TAGS}
+    return {
+        "categories": CATEGORIES,
+        "tags": VALID_TAGS,
+        "max_images_per_deal": MAX_IMAGES_PER_DEAL,
+        "max_upload_bytes": MAX_UPLOAD_BYTES,
+    }
 
 
 # ---------- Deal Endpoints ----------
 MAX_IMAGES_PER_DEAL = 8
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024  # 8 MB
 
 
 def _normalize_images(payload_images: List[str], payload_image_url: Optional[str]) -> tuple[List[str], Optional[str]]:
@@ -447,7 +453,6 @@ async def update_deal(deal_id: str, payload: DealCreate, current=Depends(get_cur
 
 
 # ---------- Upload Endpoints ----------
-MAX_UPLOAD_BYTES = 8 * 1024 * 1024  # 8 MB
 
 @api_router.post("/upload")
 async def upload(file: UploadFile = File(...), current=Depends(get_current_user)):

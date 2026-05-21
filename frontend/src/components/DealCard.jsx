@@ -7,6 +7,11 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1604578762246-41134e37f9cc?crop=entropy&cs=srgb&fm=jpg&w=800&q=80";
 
+const MS_PER_MINUTE = 60_000;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
+const DAYS_BEFORE_DATE_FALLBACK = 30;
+
 function resolveImage(url) {
   if (!url) return FALLBACK_IMG;
   if (url.startsWith("http")) return url;
@@ -17,14 +22,13 @@ function resolveImage(url) {
 const formatRelative = (dateStr) => {
   if (!dateStr) return "";
   const d = new Date(dateStr);
-  const diffMs = Date.now() - d.getTime();
-  const min = Math.floor(diffMs / 60000);
+  const min = Math.floor((Date.now() - d.getTime()) / MS_PER_MINUTE);
   if (min < 1) return "just now";
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const day = Math.floor(hr / 24);
-  if (day < 30) return `${day}d ago`;
+  if (min < MINUTES_PER_HOUR) return `${min}m ago`;
+  const hr = Math.floor(min / MINUTES_PER_HOUR);
+  if (hr < HOURS_PER_DAY) return `${hr}h ago`;
+  const day = Math.floor(hr / HOURS_PER_DAY);
+  if (day < DAYS_BEFORE_DATE_FALLBACK) return `${day}d ago`;
   return d.toLocaleDateString();
 };
 

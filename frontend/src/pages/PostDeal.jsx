@@ -7,6 +7,9 @@ import { ArrowRight, DollarSign, Upload, X, Loader2, Calendar } from "lucide-rea
 
 const TAGS = ["HOT", "URGENT", "EMERGENCY", "EXCHANGE", "OFFER"];
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const FALLBACK_MAX_IMAGES = 8;
+const FALLBACK_MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const BYTES_PER_MB = 1024 * 1024;
 
 function resolveImageUrl(url) {
   if (!url) return "";
@@ -97,7 +100,9 @@ export default function PostDeal({ mode = "create" }) {
     }));
   };
 
-  const MAX_IMAGES = 8;
+  const MAX_IMAGES = meta.max_images_per_deal || FALLBACK_MAX_IMAGES;
+  const MAX_UPLOAD_BYTES = meta.max_upload_bytes || FALLBACK_MAX_UPLOAD_BYTES;
+  const MAX_UPLOAD_MB = Math.floor(MAX_UPLOAD_BYTES / BYTES_PER_MB);
 
   const onFileChange = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -114,8 +119,8 @@ export default function PostDeal({ mode = "create" }) {
     const newUrls = [];
     try {
       for (const file of toUpload) {
-        if (file.size > 8 * 1024 * 1024) {
-          setError(`"${file.name}" is too large (max 8MB).`);
+        if (file.size > MAX_UPLOAD_BYTES) {
+          setError(`"${file.name}" is too large (max ${MAX_UPLOAD_MB}MB).`);
           continue;
         }
         const fd = new FormData();
@@ -383,7 +388,7 @@ export default function PostDeal({ mode = "create" }) {
                       <span className="text-sm font-medium text-black">
                         {form.images.length === 0 ? "Click to upload images" : "Add more images"}
                       </span>
-                      <span className="text-xs text-neutral-500">JPG, PNG, GIF, or WEBP · up to {MAX_IMAGES} photos · max 8MB each</span>
+                      <span className="text-xs text-neutral-500">JPG, PNG, GIF, or WEBP · up to {MAX_IMAGES} photos · max {MAX_UPLOAD_MB}MB each</span>
                     </>
                   )}
                 </label>
