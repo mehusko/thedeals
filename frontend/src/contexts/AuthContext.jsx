@@ -12,8 +12,8 @@ export const AuthProvider = ({ children }) => {
       const { data } = await api.get("/auth/me");
       setUser(data);
     } catch (err) {
-      // 401 on first load just means "not logged in" — expected. Log other errors.
-      if (err?.response?.status !== 401) {
+      // 401 on first load just means "not logged in" — expected. Log other errors in dev only.
+      if (err?.response?.status !== 401 && process.env.NODE_ENV !== "production") {
         console.error("Session check failed:", err);
       }
       setUser(false);
@@ -40,7 +40,9 @@ export const AuthProvider = ({ children }) => {
     try {
       await api.post("/auth/logout");
     } catch (err) {
-      console.error("Logout request failed:", err);
+      if (process.env.NODE_ENV !== "production") {
+        console.error("Logout request failed:", err);
+      }
     }
     setUser(false);
   }, []);

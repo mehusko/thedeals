@@ -3,6 +3,53 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Plus, LogOut, User as UserIcon, Tag } from "lucide-react";
 
+const AuthenticatedActions = ({ user, onLogout }) => (
+  <>
+    <Link
+      to="/my-deals"
+      className="hidden sm:inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-neutral-700 hover:text-black"
+      data-testid="nav-my-deals"
+    >
+      <UserIcon className="w-4 h-4" />
+      {user.name?.split(" ")[0] || "Me"}
+    </Link>
+    <Link
+      to="/post"
+      className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm rounded-sm"
+      data-testid="header-post-deal-btn"
+    >
+      <Plus className="w-4 h-4" /> Post Deal
+    </Link>
+    <button
+      onClick={onLogout}
+      className="p-2 text-neutral-500 hover:text-black"
+      aria-label="Logout"
+      data-testid="header-logout-btn"
+    >
+      <LogOut className="w-4 h-4" />
+    </button>
+  </>
+);
+
+const AnonActions = () => (
+  <>
+    <Link
+      to="/login"
+      className="px-4 py-2 text-sm font-medium text-neutral-700 hover:text-black"
+      data-testid="header-login-btn"
+    >
+      Login
+    </Link>
+    <Link
+      to="/register"
+      className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm rounded-sm"
+      data-testid="header-register-btn"
+    >
+      Sign up
+    </Link>
+  </>
+);
+
 const Header = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -16,6 +63,14 @@ const Header = () => {
     `text-sm font-medium tracking-tight transition-colors ${
       isActive ? "text-black" : "text-neutral-500 hover:text-black"
     }`;
+
+  // user can be: null (checking session) | false (anonymous) | object (logged in)
+  let headerActions = null;
+  if (user && user !== false) {
+    headerActions = <AuthenticatedActions user={user} onLogout={onLogout} />;
+  } else if (user === false) {
+    headerActions = <AnonActions />;
+  }
 
   return (
     <header className="glass-header sticky top-0 z-50" data-testid="site-header">
@@ -46,50 +101,7 @@ const Header = () => {
           </nav>
 
           <div className="flex items-center gap-2">
-            {user && user !== false ? (
-              <>
-                <Link
-                  to="/my-deals"
-                  className="hidden sm:inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-neutral-700 hover:text-black"
-                  data-testid="nav-my-deals"
-                >
-                  <UserIcon className="w-4 h-4" />
-                  {user.name?.split(" ")[0] || "Me"}
-                </Link>
-                <Link
-                  to="/post"
-                  className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm rounded-sm"
-                  data-testid="header-post-deal-btn"
-                >
-                  <Plus className="w-4 h-4" /> Post Deal
-                </Link>
-                <button
-                  onClick={onLogout}
-                  className="p-2 text-neutral-500 hover:text-black"
-                  aria-label="Logout"
-                  data-testid="header-logout-btn"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              </>
-            ) : user === false ? (
-              <>
-                <Link
-                  to="/login"
-                  className="px-4 py-2 text-sm font-medium text-neutral-700 hover:text-black"
-                  data-testid="header-login-btn"
-                >
-                  Login
-                </Link>
-                <Link
-                  to="/register"
-                  className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm rounded-sm"
-                  data-testid="header-register-btn"
-                >
-                  Sign up
-                </Link>
-              </>
-            ) : null}
+            {headerActions}
           </div>
         </div>
       </div>
