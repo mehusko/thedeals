@@ -31,7 +31,7 @@ export default function Login() {
     <div className="min-h-[calc(100vh-4rem)] grid lg:grid-cols-2">
       <div className="hidden lg:flex flex-col justify-between bg-black text-white p-12">
         <Link to="/" className="overline text-white/60" data-testid="login-back-home">
-          ← DealsMV
+          ← thedealsmv
         </Link>
         <div>
           <div className="overline text-white/60 mb-4">Welcome back</div>
@@ -46,7 +46,7 @@ export default function Login() {
             Sign in to post deals, manage your listings, and connect with people in your area. Browse land deals, real estate, guest houses, and more.
           </p>
         </div>
-        <div className="text-xs text-white/40">© 2026 DealsMV</div>
+        <div className="text-xs text-white/40">© 2026 thedealsmv</div>
       </div>
 
       <div className="flex items-center justify-center p-6 sm:p-10">

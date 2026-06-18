@@ -97,7 +97,7 @@ def get_object(path: str):
     resp.raise_for_status()
     return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
 
-app = FastAPI(title="DealsMV API")
+app = FastAPI(title="thedealsmv API")
 api_router = APIRouter(prefix="/api")
 
 

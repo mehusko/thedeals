@@ -329,7 +329,7 @@ export default function Home() {
 
       <footer className="border-t border-neutral-200">
         <div className="max-w-7xl mx-auto px-6 lg:px-10 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-xs text-neutral-500 overline">© 2026 DealsMV</div>
+          <div className="text-xs text-neutral-500 overline">© 2026 thedealsmv</div>
           <div className="text-xs text-neutral-500">Built for people who love a good deal.</div>
         </div>
       </footer>
